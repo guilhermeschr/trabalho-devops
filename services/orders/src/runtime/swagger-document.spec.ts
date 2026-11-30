@@ -1,3 +1,5 @@
+import { MetricsController } from '../metrics/metrics.controller';
+import { MetricsService } from '../metrics/metrics.service';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -14,11 +16,12 @@ import { OrdersController } from '../modules/orders/presentation/http/orders.con
 describe('contrato OpenAPI do serviço de Pedidos', () => {
   it('documenta rotas protegidas, health, respostas e schemas', async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [OrdersController, HealthController],
+      controllers: [MetricsController, OrdersController, HealthController],
       providers: [
+        { provide: ConfigService, useValue: new ConfigService({}) },
+        { provide: MetricsService, useValue: {} },
         JwtAuthGuard,
         { provide: JwtService, useValue: {} },
-        { provide: ConfigService, useValue: new ConfigService({}) },
         { provide: CreateOrderUseCase, useValue: {} },
         { provide: GetOrderUseCase, useValue: {} },
         { provide: CompleteOrderUseCase, useValue: {} },
@@ -37,6 +40,7 @@ describe('contrato OpenAPI do serviço de Pedidos', () => {
       '/api/v1/orders/{id}',
       '/api/v1/orders/{id}/complete',
       '/health',
+      '/metrics',
     ]);
     expect(document.components?.securitySchemes?.jwt).toEqual(
       expect.objectContaining({ type: 'http', scheme: 'bearer' }),

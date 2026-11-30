@@ -27,6 +27,9 @@ export class ProductWriteOrmEntity {
   @Column({ default: true })
   active!: boolean;
 
+  @Column({ type: 'integer', default: 1 })
+  version: number = 1;
+
   @Column({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 

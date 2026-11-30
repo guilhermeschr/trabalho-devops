@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+data:
+  20-definitions.conf: |
+    definitions.import_backend = local_filesystem
+    definitions.local.path = /etc/rabbitmq/definitions/definitions.json

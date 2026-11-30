@@ -2,6 +2,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+const gatewayFetch = process.env.GATEWAY_HOST
+  ? (await import('./fetch-ingress.mjs')).fetchIngress
+  : fetch;
+
 const gateway = (process.env.GATEWAY_URL ?? 'http://localhost:8080').replace(
   /\/$/u,
   '',
@@ -9,7 +13,7 @@ const gateway = (process.env.GATEWAY_URL ?? 'http://localhost:8080').replace(
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function api(method, path, body, token, headers = {}) {
-  const response = await fetch(gateway + path, {
+  const response = await gatewayFetch(gateway + path, {
     method,
     headers: {
       'Content-Type': 'application/json',

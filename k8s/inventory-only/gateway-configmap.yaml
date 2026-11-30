@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+data:
+  nginx.conf: "events {}\n\nhttp {\n  # Repassa o X-Request-Id do cliente quando ele\
+    \ tem formato seguro; caso\n  # contr\xE1rio (ausente, vazio, longo ou com caracteres\
+    \ especiais) gera um novo.\n  map $http_x_request_id $gateway_request_id {\n \
+    \   \"~^[A-Za-z0-9._:-]{1,128}$\" $http_x_request_id;\n    default $request_id;\n\
+    \  }\n\n  # Caminho inclu\xEDdo nos erros JSON do gateway somente quando n\xE3\
+    o puder\n  # quebrar o documento.\n  map $uri $gateway_error_path {\n    \"~^[A-Za-z0-9/._~:-]*$\"\
+    \ $uri;\n    default \"\";\n  }\n\n  map $time_iso8601 $gateway_timestamp {\n\
+    \    \"~^(?<gateway_utc_time>.+)\\+00:00$\" \"${gateway_utc_time}Z\";\n    default\
+    \ $time_iso8601;\n  }\n\n  log_format gateway '$remote_addr - [$time_local] \"\
+    $request\" $status '\n                     '$body_bytes_sent \"$http_user_agent\"\
+    \ '\n                     'request_id=$gateway_request_id upstream=$upstream_addr';\n\
+    \  access_log /var/log/nginx/access.log gateway;\n\n\n\n  upstream inventory_service\
+    \ {\n    server inventory-service:3000;\n  }\n\n\n  server {\n    listen 80;\n\
+    \    server_name _;\n\n    proxy_set_header Host $host;\n    proxy_set_header\
+    \ X-Real-IP $remote_addr;\n    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\
+    \    proxy_set_header X-Forwarded-Proto $scheme;\n    proxy_set_header Authorization\
+    \ $http_authorization;\n    proxy_set_header X-Request-Id $gateway_request_id;\n\
+    \    # O token interno nunca \xE9 aceito de clientes externos.\n    proxy_set_header\
+    \ X-Internal-Token \"\";\n\n    proxy_hide_header X-Request-Id;\n    add_header\
+    \ X-Request-Id $gateway_request_id always;\n\n    # Somente erros gerados pelo\
+    \ pr\xF3prio Nginx (sem proxy_intercept_errors):\n    # respostas de erro dos\
+    \ servi\xE7os s\xE3o repassadas sem altera\xE7\xE3o.\n    error_page 404 = @route_not_found;\n\
+    \    error_page 405 = @method_not_allowed;\n    error_page 502 503 504 = @upstream_unavailable;\n\
+    \n\n\n\n\n    # /api/v1/products/:id existe somente para a edi\xE7\xE3o (PUT).\n\
+    \n    location = /api/v1/inventory { proxy_pass http://inventory_service; }\n\
+    \    location ^~ /api/v1/inventory/ { proxy_pass http://inventory_service; }\n\
+    \    location = /inventory/docs { proxy_pass http://inventory_service/docs; }\n\
+    \    location ^~ /inventory/docs/ { proxy_pass http://inventory_service/docs/;\
+    \ }\n    location ^~ /inventory/swagger-ui/ { proxy_pass http://inventory_service/swagger-ui/;\
+    \ }\n    location = /inventory/docs-json { proxy_pass http://inventory_service/docs-json;\
+    \ }\n\n\n\n\n\n    location ^~ /internal/ {\n      return 404;\n    }\n\n    location\
+    \ = /gateway-health {\n      default_type text/plain;\n      return 200 \"ok\"\
+    ;\n    }\n\n    location / {\n      return 404;\n    }\n\n    location @route_not_found\
+    \ {\n      default_type application/json;\n      charset utf-8;\n      charset_types\
+    \ application/json;\n      return 404 '{\"status\":404,\"code\":\"ROUTE_NOT_FOUND\"\
+    ,\"message\":\"Rota n\xE3o encontrada\",\"path\":\"$gateway_error_path\",\"traceId\"\
+    :\"$gateway_request_id\",\"timestamp\":\"$gateway_timestamp\"}\\n';\n    }\n\n\
+    \    location @method_not_allowed {\n      default_type application/json;\n  \
+    \    charset utf-8;\n      charset_types application/json;\n      add_header Allow\
+    \ PUT always;\n      add_header X-Request-Id $gateway_request_id always;\n   \
+    \   return 405 '{\"status\":405,\"code\":\"METHOD_NOT_ALLOWED\",\"message\":\"\
+    M\xE9todo n\xE3o permitido para esta rota\",\"path\":\"$gateway_error_path\",\"\
+    traceId\":\"$gateway_request_id\",\"timestamp\":\"$gateway_timestamp\"}\\n';\n\
+    \    }\n\n    location @upstream_unavailable {\n      default_type application/json;\n\
+    \      charset utf-8;\n      charset_types application/json;\n      return 503\
+    \ '{\"status\":503,\"code\":\"SERVICE_UNAVAILABLE\",\"message\":\"Servi\xE7o temporariamente\
+    \ indispon\xEDvel\",\"path\":\"$gateway_error_path\",\"traceId\":\"$gateway_request_id\"\
+    ,\"timestamp\":\"$gateway_timestamp\"}\\n';\n    }\n  }\n}\n"

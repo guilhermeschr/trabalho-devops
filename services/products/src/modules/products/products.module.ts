@@ -1,3 +1,5 @@
+import { AddProductVersion1795478400001 } from './infrastructure/persistence/read/migrations/1795478400001-add-product-version';
+import { AddProductVersion1795478400000 } from './infrastructure/persistence/write/migrations/1795478400000-add-product-version';
 import { databaseTls } from '../../operations/runtime-config';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -71,8 +73,8 @@ import { ProductsController } from './presentation/http/products.controller';
           'products',
         ),
         entities: [ProductWriteOrmEntity, OutboxEventOrmEntity],
-        migrations: [CreateProductsWriteTables1710000000000],
-        migrationsRun: true,
+        migrations: [CreateProductsWriteTables1710000000000, AddProductVersion1795478400000],
+        migrationsRun: configService.get<string>('MIGRATIONS_RUN', 'true') === 'true',
         synchronize: false,
       }),
     }),
@@ -102,8 +104,8 @@ import { ProductsController } from './presentation/http/products.controller';
           'products',
         ),
         entities: [ProductReadOrmEntity, ProcessedEventOrmEntity],
-        migrations: [CreateProductsReadTables1710000000001],
-        migrationsRun: true,
+        migrations: [CreateProductsReadTables1710000000001, AddProductVersion1795478400001],
+        migrationsRun: configService.get<string>('MIGRATIONS_RUN', 'true') === 'true',
         synchronize: false,
       }),
     }),

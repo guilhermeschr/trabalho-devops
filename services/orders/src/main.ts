@@ -9,6 +9,8 @@ import { setupSwagger } from './common/swagger/swagger.setup';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
+  app.enableShutdownHooks();
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

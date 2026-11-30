@@ -64,7 +64,7 @@ export class ProductReadProjectorConsumer
           return;
         }
 
-        await this.productReadRepository.upsertProjection(event.payload);
+        await this.productReadRepository.upsertProjection(event.payload, event.version);
         await this.processedEventRepository.markProcessed(event.eventId);
         channel.ack(message);
       } catch (error) {

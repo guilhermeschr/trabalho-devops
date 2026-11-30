@@ -11,6 +11,7 @@ assert.deepEqual(Object.keys(doc.paths).sort(), [
   '/api/v1/orders/{id}',
   '/api/v1/orders/{id}/complete',
   '/health',
+  '/metrics',
 ]);
 assert.equal(doc.components?.securitySchemes?.jwt?.scheme, 'bearer');
 for (const [path, method, tag, statuses, body, secured] of [
@@ -61,4 +62,8 @@ assert.equal(ui.status, 200, `HTTP ${ui.status} em ${base}/docs`);
 assert.match(await ui.text(), /swagger-ui/i);
 const init = await fetch(`${base}/docs/swagger-ui-init.js`);
 assert.equal(init.status, 200, 'Recursos da interface Swagger inacessíveis');
+
+assert.ok(doc.paths['/metrics'].get.security.some(item => 'metrics' in item));
+assert.ok(doc.paths['/metrics'].get.responses['401']);
+
 console.log(`Swagger de Pedidos validado em ${base}`);

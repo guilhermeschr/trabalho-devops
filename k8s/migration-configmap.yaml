@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: migration-script
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+data:
+  migrate.cjs: |
+    // This script runs in a one-shot Job before the replicated application starts.
+    require('/app/node_modules/reflect-metadata');
+    async function main() {
+      for (const path of process.argv.slice(2)) {
+        const source = require(path).default;
+        await source.initialize();
+        const runner = source.createQueryRunner();
+        try {
+          await runner.connect();
+          await runner.query("SELECT pg_advisory_lock(730023)");
+          await source.runMigrations();
+        } finally {
+          await runner.query("SELECT pg_advisory_unlock(730023)").catch(() => {});
+          await runner.release();
+          await source.destroy();
+        }
+        console.log('Migração concluída: ' + path);
+      }
+    }
+    main().catch(error => { console.error(error.message); process.exitCode = 1; });

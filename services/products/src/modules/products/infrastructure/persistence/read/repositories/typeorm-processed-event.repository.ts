@@ -24,6 +24,8 @@ export class TypeOrmProcessedEventRepository
     const event = new ProcessedEventOrmEntity();
     event.eventId = eventId;
     event.processedAt = new Date();
-    await this.dataSource.getRepository(ProcessedEventOrmEntity).save(event);
+    await this.dataSource.getRepository(ProcessedEventOrmEntity).insert(event).catch((error: { code?: string }) => {
+      if (error.code !== '23505') throw error;
+    });
   }
 }

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: products-config
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+data:
+  NODE_ENV: development
+  APP_ENV: local
+  SWAGGER_ENABLED: 'true'
+  PRODUCTS_PORT: '3000'
+  JWT_EXPIRES_IN: '3600'
+  MIGRATIONS_RUN: 'false'
+  PRODUCTS_WRITE_DB_HOST: products-write-db
+  PRODUCTS_WRITE_DB_PORT: '5432'
+  PRODUCTS_WRITE_DB_NAME: products_write
+  PRODUCTS_WRITE_DB_USER: products
+  PRODUCTS_READ_DB_HOST: products-read-db
+  PRODUCTS_READ_DB_PORT: '5432'
+  PRODUCTS_READ_DB_NAME: products_read
+  PRODUCTS_READ_DB_USER: products
+  RABBITMQ_EXCHANGE: delivery.events
+  RABBITMQ_PRODUCTS_QUEUE: products.read.projector
+  PRODUCTS_DB_SSL: 'false'

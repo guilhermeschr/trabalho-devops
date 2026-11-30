@@ -1,3 +1,5 @@
+import { MetricsController } from '../metrics/metrics.controller';
+import { MetricsService } from '../metrics/metrics.service';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule } from '@nestjs/swagger';
@@ -11,8 +13,10 @@ import { AuthController } from '../modules/auth/presentation/http/auth.controlle
 describe('contrato OpenAPI do serviço de Auth', () => {
   it('documenta rotas públicas, health, respostas e schemas', async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [AuthController, HealthController],
+      controllers: [MetricsController, AuthController, HealthController],
       providers: [
+        { provide: ConfigService, useValue: new ConfigService({}) },
+        { provide: MetricsService, useValue: {} },
         { provide: RegisterUserUseCase, useValue: {} },
         { provide: LoginUseCase, useValue: {} },
         { provide: HealthService, useValue: {} },
@@ -29,6 +33,7 @@ describe('contrato OpenAPI do serviço de Auth', () => {
       '/api/v1/auth/login',
       '/api/v1/auth/register',
       '/health',
+      '/metrics',
     ]);
 
     const register = document.paths['/api/v1/auth/register']?.post;

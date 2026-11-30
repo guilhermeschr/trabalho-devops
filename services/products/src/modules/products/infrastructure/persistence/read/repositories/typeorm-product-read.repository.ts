@@ -56,18 +56,18 @@ export class TypeOrmProductReadRepository implements ProductReadRepository {
     return entity ? toDomain(entity) : null;
   }
 
-  async upsertProjection(product: Product): Promise<void> {
-    await this.dataSource.getRepository(ProductReadOrmEntity).upsert(
-      {
-        id: product.id,
-        name: product.name,
-        description: product.description,
-        price: product.price,
-        active: product.active,
-        createdAt: product.createdAt,
-        updatedAt: product.updatedAt,
-      },
-      ['id'],
+  async upsertProjection(product: Product, version = 1): Promise<void> {
+    // Atomic version guard: concurrent consumers cannot overwrite a newer projection.
+    await this.dataSource.query(
+      `INSERT INTO products_projection
+        (id, name, description, price, active, created_at, updated_at, version)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (id) DO UPDATE SET
+         name=EXCLUDED.name, description=EXCLUDED.description, price=EXCLUDED.price,
+         active=EXCLUDED.active, updated_at=EXCLUDED.updated_at, version=EXCLUDED.version
+       WHERE products_projection.version < EXCLUDED.version`,
+      [product.id, product.name, product.description, product.price, product.active,
+       product.createdAt, product.updatedAt, version],
     );
   }
 }

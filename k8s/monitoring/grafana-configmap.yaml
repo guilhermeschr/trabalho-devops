@@ -1,0 +1,232 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-config
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+    - access: proxy
+      editable: false
+      isDefault: true
+      name: Prometheus
+      type: prometheus
+      uid: delivery-prometheus
+      url: http://prometheus:9090
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+    - name: Delivery
+      options:
+        path: /var/lib/grafana/dashboards
+      type: file
+  delivery.json: |-
+    {
+      "uid": "delivery-local",
+      "title": "Delivery — Kubernetes local",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": {
+        "from": "now-15m",
+        "to": "now"
+      },
+      "tags": [
+        "delivery",
+        "kubernetes"
+      ],
+      "panels": [
+        {
+          "id": 1,
+          "title": "Réplicas com coleta ativa",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "sum by (job) (up{job=~\"auth|products|inventory|orders\"})",
+              "refId": "A",
+              "legendFormat": "{{service}} {{job}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 2,
+          "title": "Disponibilidade por pod",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "up{job=~\"auth|products|inventory|orders\"}",
+              "refId": "A",
+              "legendFormat": "{{service}} {{job}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 3,
+          "title": "Requisições por segundo",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "sum by (service) (rate(http_requests_total[2m])) or label_replace(sum by (application) (rate(http_server_requests_seconds_count[2m])), \"service\", \"$1\", \"application\", \"(.*)\")",
+              "refId": "A",
+              "legendFormat": "{{service}} {{job}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 4,
+          "title": "Respostas 5xx por segundo",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "sum by (service) (rate(http_requests_total{status=~\"5..\"}[2m])) or label_replace(sum by (application) (rate(http_server_requests_seconds_count{status=~\"5..\"}[2m])), \"service\", \"$1\", \"application\", \"(.*)\")",
+              "refId": "A",
+              "legendFormat": "{{service}} {{job}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 5,
+          "title": "Latência p95 (segundos)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le,service) (rate(http_request_duration_seconds_bucket[2m]))) or label_replace(histogram_quantile(0.95, sum by (le,application) (rate(http_server_requests_seconds_bucket[2m]))), \"service\", \"$1\", \"application\", \"(.*)\")",
+              "refId": "A",
+              "legendFormat": "{{service}} {{job}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 6,
+          "title": "Memória por pod (bytes)",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "process_resident_memory_bytes{job=~\"auth|products|inventory|orders\"} or jvm_memory_used_bytes{area=\"heap\"}",
+              "refId": "A",
+              "legendFormat": "{{service}} {{job}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        },
+        {
+          "id": 7,
+          "title": "CPU dos processos",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "delivery-prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 24,
+            "w": 24,
+            "h": 8
+          },
+          "targets": [
+            {
+              "expr": "(rate(process_cpu_user_seconds_total{job=~\"auth|products|orders\"}[2m]) + rate(process_cpu_system_seconds_total{job=~\"auth|products|orders\"}[2m])) or process_cpu_usage{job=\"inventory\"}",
+              "refId": "A",
+              "legendFormat": "{{service}} {{pod}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {}
+        }
+      ]
+    }

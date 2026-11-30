@@ -1,3 +1,4 @@
+import { AddProductVersion1795478400000 } from './migrations/1795478400000-add-product-version';
 import { databaseTls } from '../../../../../operations/runtime-config';
 import { DataSource } from 'typeorm';
 import { OutboxEventOrmEntity } from './entities/outbox-event.orm-entity';
@@ -13,6 +14,6 @@ export default new DataSource({
   username: process.env.PRODUCTS_WRITE_DB_USER ?? 'products',
   password: process.env.PRODUCTS_WRITE_DB_PASSWORD ?? 'products',
   entities: [ProductWriteOrmEntity, OutboxEventOrmEntity],
-  migrations: [CreateProductsWriteTables1710000000000],
+  migrations: [CreateProductsWriteTables1710000000000, AddProductVersion1795478400000],
   synchronize: false,
 });

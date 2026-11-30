@@ -37,7 +37,7 @@ import { AuthController } from './presentation/http/auth.controller';
         password: configService.get<string>('AUTH_DB_PASSWORD', 'auth'),
         entities: [UserOrmEntity],
         migrations: [CreateUsersTable1720000000000],
-        migrationsRun: true,
+        migrationsRun: configService.get<string>('MIGRATIONS_RUN', 'true') === 'true',
         synchronize: false,
       }),
     }),
