@@ -1,0 +1,96 @@
+name: Kubernetes T3
+on:
+  push:
+    branches: [main, develop, 'feature/**']
+    paths: ['k8s/**', 'services/**', 'scripts/**', 'package*.json', 'tsconfig.base.json', '.github/workflows/kubernetes.yml']
+  pull_request:
+    branches: [main, develop]
+    paths: ['k8s/**', 'services/**', 'scripts/**', 'package*.json', 'tsconfig.base.json', '.github/workflows/kubernetes.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kubernetes-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/inventory/pom.xml
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:auth && npm run test:products && npm run test:orders
+      - run: mvn -B -f services/inventory/pom.xml verify
+      - run: python3 -m pip install PyYAML==6.0.3
+      - run: python3 -m unittest discover -s scripts -p 'test_*local.py'
+      - run: python3 -m unittest discover -s scripts -p test_k8s.py
+      - name: Relatórios de testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kubernetes-test-reports
+          path: |
+            services/*/coverage/
+            services/inventory/target/site/jacoco/
+            services/inventory/target/surefire-reports/
+            services/inventory/target/failsafe-reports/
+  integration:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar Minikube
+        run: |
+          curl -fsSL https://github.com/kubernetes/minikube/releases/download/v1.37.0/minikube-linux-amd64 -o minikube
+          curl -fsSL https://github.com/kubernetes/minikube/releases/download/v1.37.0/minikube-linux-amd64.sha256 -o minikube.sha256
+          echo "$(cat minikube.sha256)  minikube" | sha256sum --check
+          sudo install minikube /usr/local/bin/minikube
+          rm minikube minikube.sha256
+      - name: Construir e implantar a aplicação completa
+        run: python3 scripts/k8s-local.py up --cpus 2 --memory 5120
+      - name: Validar Ingress, réplicas, negócio e observabilidade
+        run: python3 scripts/k8s-local.py verify
+      - name: Evidências sem credenciais
+        if: always()
+        run: |
+          mkdir -p evidence
+          kubectl --context delivery-preview -n delivery-local get pods,deployments,statefulsets,services,ingress,pvc -o wide > evidence/resources.txt || true
+          kubectl --context delivery-preview -n delivery-local get events --sort-by=.lastTimestamp > evidence/events.txt || true
+          if [ -f .local/k8s/verification.json ]; then
+            cp .local/k8s/verification.json evidence/verification.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kubernetes-runtime-evidence
+          path: evidence/
+  deploy-local:
+    needs: [quality, integration]
+    if: vars.K8S_LOCAL_DEPLOY_ENABLED == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: [self-hosted, delivery-preview]
+    timeout-minutes: 50
+    concurrency:
+      group: kubernetes-local-machine
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: false
+      - name: Atualizar apenas o perfil Minikube dedicado
+        run: python3 scripts/k8s-local.py up
+      - run: python3 scripts/k8s-local.py verify

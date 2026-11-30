@@ -90,6 +90,7 @@ export class TypeOrmProductWriteRepository
     await this.dataSource.transaction(async (manager) => {
       const entity = await manager.findOne(ProductWriteOrmEntity, {
         where: { id },
+        lock: { mode: 'pessimistic_write' },
       });
 
       if (!entity) {
@@ -101,13 +102,14 @@ export class TypeOrmProductWriteRepository
       entity.price = input.price;
       entity.active = input.active;
       entity.updatedAt = now;
+      entity.version += 1;
       updatedProduct = toDomain(entity);
       const event: ProductEvent = {
         eventId: randomUUID(),
         eventType: 'product.updated',
         aggregateId: id,
         occurredAt: now,
-        version: 1,
+        version: entity.version,
         payload: updatedProduct,
       };
 

@@ -1,3 +1,4 @@
+import { MetricsModule } from './metrics/metrics.module';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { RequestIdMiddleware } from './common/request-id.middleware';
@@ -11,6 +12,7 @@ import { OrdersModule } from './modules/orders/orders.module';
       cache: true,
     }),
     HealthModule,
+    MetricsModule,
     OrdersModule,
   ],
 })

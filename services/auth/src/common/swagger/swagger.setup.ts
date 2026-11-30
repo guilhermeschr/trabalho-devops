@@ -25,6 +25,7 @@ export function buildSwaggerConfig(configService: ConfigService) {
       )}`,
     )
     .setVersion(configService.get<string>('SWAGGER_VERSION', '1.0.0'))
+    .addBearerAuth({ type: 'http', scheme: 'bearer' }, 'metrics')
     .build();
 }
 

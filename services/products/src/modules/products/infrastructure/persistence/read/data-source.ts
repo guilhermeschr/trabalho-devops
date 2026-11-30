@@ -1,3 +1,4 @@
+import { AddProductVersion1795478400001 } from './migrations/1795478400001-add-product-version';
 import { databaseTls } from '../../../../../operations/runtime-config';
 import { DataSource } from 'typeorm';
 import { ProductReadOrmEntity } from './entities/product-read.orm-entity';
@@ -13,6 +14,6 @@ export default new DataSource({
   username: process.env.PRODUCTS_READ_DB_USER ?? 'products',
   password: process.env.PRODUCTS_READ_DB_PASSWORD ?? 'products',
   entities: [ProductReadOrmEntity, ProcessedEventOrmEntity],
-  migrations: [CreateProductsReadTables1710000000001],
+  migrations: [CreateProductsReadTables1710000000001, AddProductVersion1795478400001],
   synchronize: false,
 });

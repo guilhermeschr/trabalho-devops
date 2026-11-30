@@ -11,6 +11,8 @@ async function bootstrap(): Promise<void> {
   validateCloudConfig(process.env);
   const app = await NestFactory.create(AppModule);
 
+  app.enableShutdownHooks();
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

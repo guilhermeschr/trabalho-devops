@@ -39,7 +39,7 @@ import { OrdersController } from './presentation/http/orders.controller';
         password: configService.get<string>('ORDERS_DB_PASSWORD', 'orders'),
         entities: [OrderOrmEntity],
         migrations: [CreateOrdersTable1730000000000],
-        migrationsRun: true,
+        migrationsRun: configService.get<string>('MIGRATIONS_RUN', 'true') === 'true',
         synchronize: false,
       }),
     }),

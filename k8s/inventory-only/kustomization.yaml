@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- namespace.yaml
+- ../inventory
+- ../databases/inventory-write
+- ../databases/inventory-read
+- ../rabbitmq
+- ../gateway
+- ../monitoring
+patches:
+- path: gateway-configmap.yaml
+- path: prometheus-configmap.yaml
+- path: grafana-configmap.yaml
+- target:
+    kind: Ingress
+  patch: |
+    - op: replace
+      path: /spec/rules/0/host
+      value: inventory.local

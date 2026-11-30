@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventory-config
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+data:
+  NODE_ENV: development
+  APP_ENV: local
+  SWAGGER_ENABLED: 'true'
+  INVENTORY_PORT: '3000'
+  JWT_EXPIRES_IN: '3600'
+  MIGRATIONS_RUN: 'false'
+  INVENTORY_WRITE_DB_HOST: inventory-write-db
+  INVENTORY_WRITE_DB_PORT: '5432'
+  INVENTORY_WRITE_DB_NAME: inventory_write
+  INVENTORY_WRITE_DB_USER: inventory
+  INVENTORY_READ_DB_HOST: inventory-read-db
+  INVENTORY_READ_DB_PORT: '5432'
+  INVENTORY_READ_DB_NAME: inventory_read
+  INVENTORY_READ_DB_USER: inventory
+  RABBITMQ_EXCHANGE: delivery.events
+  RABBITMQ_INVENTORY_QUEUE: inventory.read.projector
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65.0

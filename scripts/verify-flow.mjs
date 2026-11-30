@@ -13,6 +13,7 @@ async function api(method, path, body, token, headers = {}) {
     method,
     headers: {
       'Content-Type': 'application/json',
+      ...(process.env.GATEWAY_HOST ? { Host: process.env.GATEWAY_HOST } : {}),
       'X-Request-Id': `verify-flow-${randomUUID()}`,
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
       ...headers,

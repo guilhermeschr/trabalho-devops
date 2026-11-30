@@ -33,6 +33,7 @@ export function buildSwaggerConfig(configService: ConfigService) {
       },
       'jwt',
     )
+    .addBearerAuth({ type: 'http', scheme: 'bearer' }, 'metrics')
     .build();
 }
 

@@ -18,7 +18,7 @@ export interface ProductReadFilters {
 export interface ProductReadRepository {
   findAll(filters?: ProductReadFilters): Promise<Product[]>;
   findById(id: string): Promise<Product | null>;
-  upsertProjection(product: Product): Promise<void>;
+  upsertProjection(product: Product, version?: number): Promise<void>;
 }
 
 export interface ProcessedEventRepository {

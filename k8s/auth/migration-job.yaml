@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auth-migrate
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: auth-migrate
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: delivery/auth:local
+        imagePullPolicy: IfNotPresent
+        command:
+        - node
+        - /migration/migrate.cjs
+        - /app/services/auth/dist/modules/auth/infrastructure/persistence/data-source.js
+        envFrom:
+        - configMapRef:
+            name: auth-config
+        - secretRef:
+            name: auth-secret
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        volumeMounts:
+        - name: migration
+          mountPath: /migration
+          readOnly: true
+      volumes:
+      - name: migration
+        configMap:
+          name: migration-script

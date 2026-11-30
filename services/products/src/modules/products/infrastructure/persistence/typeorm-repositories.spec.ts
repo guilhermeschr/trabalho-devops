@@ -79,9 +79,11 @@ describe('TypeOrmProductWriteRepository', () => {
     });
 
     expect(product.name).toBe('Pizza nova');
+    expect(manager.findOne).toHaveBeenCalledWith(ProductWriteOrmEntity, { where: { id: productId }, lock: { mode: 'pessimistic_write' } });
     expect(manager.save.mock.calls[1][1]).toMatchObject({
       eventType: 'product.updated',
       aggregateId: productId,
+      version: 2,
     });
   });
 
@@ -106,9 +108,12 @@ function readDataSource(repository: {
   findOne?: jest.Mock;
   upsert?: jest.Mock;
   save?: jest.Mock;
+  insert?: jest.Mock;
+  query?: jest.Mock;
 }): DataSource {
   return {
     getRepository: jest.fn().mockReturnValue(repository),
+    query: repository.query,
   } as unknown as DataSource;
 }
 
@@ -217,6 +222,7 @@ describe('TypeOrmProductReadRepository', () => {
     const readRepository = {
       findOne: jest.fn().mockResolvedValue(null),
       upsert: jest.fn().mockResolvedValue(undefined),
+      query: jest.fn().mockResolvedValue([]),
     };
     const repository = new TypeOrmProductReadRepository(
       readDataSource(readRepository),
@@ -233,9 +239,9 @@ describe('TypeOrmProductReadRepository', () => {
 
     await expect(repository.findById(productId)).resolves.toBeNull();
     await repository.upsertProjection(product);
-    expect(readRepository.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ id: productId }),
-      ['id'],
+    expect(readRepository.query).toHaveBeenCalledWith(
+      expect.stringContaining('WHERE products_projection.version < EXCLUDED.version'),
+      [product.id, product.name, product.description, product.price, product.active, product.createdAt, product.updatedAt, 1],
     );
   });
 });
@@ -244,7 +250,7 @@ describe('TypeOrmProcessedEventRepository', () => {
   it('consulta e grava eventId processado', async () => {
     const readRepository = {
       findOne: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({}),
-      save: jest.fn().mockResolvedValue(undefined),
+      insert: jest.fn().mockResolvedValue(undefined),
     };
     const repository = new TypeOrmProcessedEventRepository(
       readDataSource(readRepository),
@@ -253,7 +259,7 @@ describe('TypeOrmProcessedEventRepository', () => {
     await expect(repository.hasProcessed('event-1')).resolves.toBe(false);
     await expect(repository.hasProcessed('event-1')).resolves.toBe(true);
     await repository.markProcessed('event-1');
-    expect(readRepository.save).toHaveBeenCalledWith(
+    expect(readRepository.insert).toHaveBeenCalledWith(
       expect.objectContaining({ eventId: 'event-1' }),
     );
   });
@@ -326,5 +332,14 @@ describe('TypeOrmOutboxRepository', () => {
     expect(event.attempts).toBe(1);
     expect(event.lastError).toBe('broker indisponível');
     expect(writeRepository.save).toHaveBeenCalledWith(event);
+  });
+});
+
+describe('marcação concorrente de eventos', () => {
+  it('aceita evento já marcado e propaga falhas reais do banco', async () => {
+    const insert = jest.fn().mockRejectedValueOnce({ code: '23505' }).mockRejectedValueOnce(new Error('offline'));
+    const repository = new TypeOrmProcessedEventRepository(readDataSource({ insert }));
+    await expect(repository.markProcessed('same-event')).resolves.toBeUndefined();
+    await expect(repository.markProcessed('other-event')).rejects.toThrow('offline');
   });
 });

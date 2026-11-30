@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+spec:
+  selector:
+    app: auth-service
+  ports:
+  - name: http
+    port: 3000
+    targetPort: 3000

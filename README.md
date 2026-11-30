@@ -1,5 +1,16 @@
 # Trabalho DevOps
 
+## Trabalho 3 — Kubernetes
+
+A versão local completa usa Minikube, duas réplicas por microsserviço, Prometheus e Grafana.
+Consulte [o guia de execução](k8s/README.md) e [os registros de validação](k8s/VALIDACAO.md).
+
+```bash
+python3 scripts/k8s-local.py up
+python3 scripts/k8s-local.py verify
+python3 scripts/k8s-local.py show
+```
+
 
 
 Sistema de delivery com microsserviços. Auth, Produtos, Estoque e Pedidos estão implementados.

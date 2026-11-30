@@ -108,6 +108,7 @@ describe('ProductReadProjectorConsumer', () => {
         id: event.payload.id,
         createdAt: new Date(event.payload.createdAt),
       }),
+      event.version,
     );
     expect(setupResult.processedRepository.markProcessed).toHaveBeenCalledWith(
       event.eventId,

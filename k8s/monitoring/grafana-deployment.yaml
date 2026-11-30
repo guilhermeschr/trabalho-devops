@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      containers:
+      - name: grafana
+        image: grafana/grafana:12.1.1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3000
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        envFrom:
+        - secretRef:
+            name: grafana-secret
+        env:
+        - name: GF_USERS_ALLOW_SIGN_UP
+          value: 'false'
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 6
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/grafana
+        - name: config
+          mountPath: /etc/grafana/provisioning/datasources/prometheus.yaml
+          subPath: datasources.yaml
+          readOnly: true
+        - name: config
+          mountPath: /etc/grafana/provisioning/dashboards/delivery.yaml
+          subPath: dashboards.yaml
+          readOnly: true
+        - name: config
+          mountPath: /var/lib/grafana/dashboards/delivery.json
+          subPath: delivery.json
+          readOnly: true
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+      securityContext:
+        runAsUser: 472
+        fsGroup: 472
+      volumes:
+      - name: config
+        configMap:
+          name: grafana-config
+      - name: data
+        persistentVolumeClaim:
+          claimName: grafana-data
+  strategy:
+    type: Recreate

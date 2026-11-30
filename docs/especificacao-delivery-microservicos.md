@@ -1,8 +1,8 @@
 # Especificação do Sistema de Delivery com Microsserviços
 
 **Status:** especificação de referência para implementação
-**Versão:** 2.23
-**Última atualização:** 2026-11-08
+**Versão:** 2.26
+**Última atualização:** 2026-11-26
 **Idioma:** português
 **Objetivo:** orientar a construção, execução e validação de um sistema simples de delivery com foco em DevOps.
 
@@ -10,6 +10,9 @@
 
 | Versão | Data | Alteração |
 |---|---|---|
+| 2.26 | 2026-11-26 | Consolidada entrega T3 em branch própria: abertura das guias, relatório de validação por execução sem credenciais, CI dos dois modos locais e guia de entrega Git |
+| 2.25 | 2026-11-23 | Adicionado modo exclusivo do Inventory em perfil separado, gateway restrito, dashboard próprio e inicializador macOS sem iniciar os demais microsserviços |
+| 2.24 | 2026-11-23 | Prévia T3: Minikube, duas réplicas por serviço, persistência, Ingress via Nginx, migrações controladas, métricas dos quatro serviços, CI/CD local opcional e projeção versionada de Produtos |
 | 2.23 | 2026-11-08 | Inventory: padronizado nome Delivery Inventory, criado projeto Sonar no monorepo da organização guilhermeschr e consolidada documentação do CI/CD no repositório original |
 | 2.21 | 2026-11-03 | Inventory: consolidadas migração Docker Hub, negociação HTML/JSON do deploy e validação de PRs sem credenciais; preservadas integralmente as seções e o histórico dos demais serviços do original |
 | 2.17 | 2026-11-02 | Produtos image-backed no Render sem conexão Git; atualização exclusiva pelo CD via API com digest aprovado |
@@ -80,7 +83,7 @@ O T2 inclui deploy em nuvem e GitHub Actions para Estoque (seção 20) e Produto
 | Runtime | Node.js (Produtos, Auth e Pedidos); JVM (Estoque) |
 | Framework | NestJS (Produtos, Auth e Pedidos); Spring Boot 3.5.16 (Estoque) |
 | Persistência | PostgreSQL |
-| Persistência e migrações | TypeORM com migrações executadas na inicialização (Produtos, Auth e Pedidos); Spring JDBC e Flyway (Estoque) |
+| Persistência e migrações | TypeORM com migrações na inicialização por padrão, ou Jobs no Kubernetes (Produtos, Auth e Pedidos); Spring JDBC e Flyway (Estoque) |
 | Hash de senha | bcryptjs, implementação bcrypt em JavaScript puro, sem compilação nativa (Auth) |
 | Cliente REST | `fetch` nativo do Node.js com `AbortSignal.timeout` (Pedidos) |
 | Mensageria | RabbitMQ |
@@ -1709,3 +1712,122 @@ existirem estes arquivos. Critérios históricos da seção 14 não comprovam T2
 - [ ] Swagger 200 UI/JSON em DEV e 404 em HOMOL.
 - [ ] Prometheus com os dois targets UP e Grafana com tráfego real.
 - [ ] HOMOL na release estável e DEV na próxima versão PATCH.
+
+
+## 22. Trabalho Prático 3 — Kubernetes local
+
+### 22.1 Topologia e configuração
+
+`k8s/` define o ambiente adicional Minikube, perfil `delivery-preview`, namespace
+`delivery-local`. Auth, Produtos, Estoque e Pedidos têm Deployments com duas
+réplicas, Services ClusterIP, ConfigMaps, modelos de Secret e Ingress próprios.
+Os Ingresses encaminham ao gateway Nginx, preservando os contratos e o bloqueio
+externo de `/internal/`. O host local é `delivery.local`.
+
+Os seis bancos PostgreSQL e o RabbitMQ rodam em StatefulSets de uma réplica,
+com PVC próprio; não se promete alta disponibilidade dos dados. Os nomes DNS,
+portas, nomes de banco e filas são configurados nos ConfigMaps. Senhas, JWT,
+token interno e tokens de métricas são Secrets gerados localmente, fora do Git,
+preservados entre execuções. As duas réplicas de um serviço compartilham as
+mesmas credenciais e bases. O Compose e os ambientes Render do T2 permanecem
+como alternativas de execução.
+
+Configurações locais comuns: `APP_ENV=local`, `NODE_ENV=development`,
+`SWAGGER_ENABLED=true`. Nos três serviços Node, `MIGRATIONS_RUN` é `true` por
+padrão, mantendo o comportamento anterior. Em Kubernetes fica `false` e Jobs
+executam as migrações antes dos Deployments; cada migração usa advisory lock
+PostgreSQL. Inventory mantém a coordenação nativa do Flyway.
+
+### 22.2 Produtos com múltiplos consumidores
+
+As tabelas `products` e `products_projection` recebem `version integer`, valor
+inicial 1, por migrações adicionais. A criação emite versão 1. Cada edição
+bloqueia pessimisticamente a linha de escrita na transação, incrementa a versão
+e grava a Outbox na mesma transação. A versão do evento acompanha esse valor.
+As respostas HTTP públicas preservam seus schemas anteriores e não expõem esse
+campo operacional.
+
+A projeção faz upsert atômico somente quando `EXCLUDED.version` é maior que a
+versão persistida. O consumidor fornece a versão do evento e a marcação de
+`eventId` tolera uma inserção duplicada concorrente. A Outbox continua com entrega
+pelo menos uma vez: múltiplos publicadores podem reenviar o mesmo evento, e a
+projeção tolera duplicatas e eventos fora de ordem. Não se promete publicação
+exatamente uma vez. Eventos históricos versão 1 continuam compatíveis; novas
+edições usam versões crescentes. Inventory já possui proteção versionada.
+
+### 22.3 Observabilidade
+
+Auth e Pedidos passam a expor `GET /metrics`, HTTP 200 no formato Prometheus com
+`Authorization: Bearer <METRICS_TOKEN>` exclusivo. Token vazio, ausente ou errado
+retorna 401. O OpenAPI documenta o esquema `metrics`, respostas 200/401 e
+`text/plain`. Os endpoints são internos e não são encaminhados pelo Nginx.
+
+`METRICS_TOKEN` e `APP_ENV` são configurações adicionais desses dois serviços.
+Cada pod mantém seu Registry, métricas de processo, contador
+`http_requests_total` e histograma `http_request_duration_seconds`. Labels de
+rota não contêm IDs concretos. Produtos mantém `/metrics`; Inventory mantém
+`/actuator/prometheus`. JWT e token interno continuam independentes.
+
+Prometheus e Grafana rodam dentro do mesmo cluster com PVCs. Prometheus descobre
+pods por RBAC limitado ao namespace e coleta as duas réplicas de cada serviço
+com tokens próprios. Grafana recebe datasource e dashboard provisionados com
+disponibilidade, tráfego, erros, latência e memória. Não se adicionam Loki ou
+tracing distribuído, que não são exigidos pelo enunciado.
+
+### 22.4 Execução, CI/CD e critérios de aceite
+
+`scripts/k8s-local.py up` prepara o ambiente completo; `verify` exige duas
+réplicas prontas, fluxo real pelo Ingress, consistência das projeções, dez
+pedidos concorrentes, contratos Swagger, pelo menos oito targets UP e Grafana
+saudável. Os scripts sempre explicitam o contexto Minikube dedicado.
+
+O workflow `.github/workflows/kubernetes.yml` acrescenta CI dos quatro serviços
+e integração em Minikube temporário no GitHub. Não substitui os Quality Gates
+Sonar dos workflows T2 existentes. CD para a máquina local é opcional e depende
+de runner `self-hosted` com label `delivery-preview` e da Variable
+`K8S_LOCAL_DEPLOY_ENABLED=true`, somente em pushes main/develop após CI e
+integração aprovados. Não existe registro automático desse runner nem acesso
+implícito do GitHub à máquina do usuário.
+
+Guia: `k8s/README.md`. Evidências efetivamente obtidas na preparação:
+`k8s/VALIDACAO.md`. `verify` grava `.local/k8s/verification.json` com resultado
+atual, datas, perfil, commit, estado da árvore Git e resumo dos recursos sem
+credenciais; uma falha ou interrupção substitui eventual sucesso anterior.
+A verificação rejeita rollouts incompletos e imagens cujas tags não correspondem
+ao conteúdo do checkout. Em exportações ZIP sem metadados Git, commit e estado
+da árvore ficam `null`, sem inventar uma revisão.
+O relatório permanece fora do Git e é anexado como artefato pelo CI quando
+disponível. `show` mantém os acessos somente em loopback e abre os Swagger,
+Grafana, Prometheus e Dashboard Kubernetes; Ctrl+C encerra somente os acessos.
+O inicializador macOS executa `up`, `verify` e `show` em sequência. O CI T3
+inclui testes do ambiente completo e do modo Inventory isolado.
+
+Os critérios históricos das seções 14, 20 e 21 não comprovam
+execução do T3. A verificação real do Minikube continua necessária antes de
+considerar o trabalho concluído para apresentação.
+
+
+### 22.5 Modo exclusivo do Inventory
+
+`k8s/inventory-only/` e `scripts/inventory-local.py` adicionam execução isolada no
+perfil Minikube `inventory-preview`, sem iniciar Auth, Produtos ou Pedidos. O
+conjunto inclui duas réplicas de Inventory, seus dois PostgreSQL, RabbitMQ,
+gateway/Ingress e Prometheus/Grafana. Usa o namespace `delivery-local` dentro
+desse perfil separado; não altera o perfil completo ou o perfil padrão.
+
+O gateway mantém JWT nas rotas públicas, bloqueio externo de `/internal/` e o
+formato de erros do Nginx. O host de Ingress desse modo é `inventory.local`.
+Credenciais independentes ficam em `.local/inventory/`. Somente Inventory recebe
+usuário de aplicação no RabbitMQ. O JWT de demonstração é assinado com a chave
+do ambiente local, expira em uma hora e não exige executar Auth.
+
+`up` constrói somente a imagem Java e aplica somente o conjunto exclusivo.
+`verify` valida as duas réplicas, estoque e projeção com adições concorrentes,
+Swagger via Ingress, duas coletas UP e Grafana saudável. `show` mantém acessos
+locais nas portas 8082 (gateway), 3002 (Grafana), 9092 (Prometheus) e abre as abas
+do Swagger, dashboard próprio e painel Kubernetes. As portas são vinculadas
+somente a loopback. `stop` pausa exclusivamente esse perfil. A inicialização é
+feita por `bash iniciar-inventory.command`. Não há alteração da lógica Java.
+
+Guia e limites da validação: `k8s/inventory-only/README.md`. A criação deste modo
+não comprova execução no computador do usuário.

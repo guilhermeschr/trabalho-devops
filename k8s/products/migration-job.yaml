@@ -1,0 +1,46 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: products-migrate
+  namespace: delivery-local
+  labels:
+    app.kubernetes.io/part-of: delivery
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: products-migrate
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: delivery/products:local
+        imagePullPolicy: IfNotPresent
+        command:
+        - node
+        - /migration/migrate.cjs
+        - /app/services/products/dist/modules/products/infrastructure/persistence/write/data-source.js
+        - /app/services/products/dist/modules/products/infrastructure/persistence/read/data-source.js
+        envFrom:
+        - configMapRef:
+            name: products-config
+        - secretRef:
+            name: products-secret
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        volumeMounts:
+        - name: migration
+          mountPath: /migration
+          readOnly: true
+      volumes:
+      - name: migration
+        configMap:
+          name: migration-script

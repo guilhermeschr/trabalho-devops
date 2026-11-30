@@ -22,3 +22,6 @@ monitoring/inventory/targets
 monitoring/products/targets
 .superpowers
 .idea
+
+.local
+evidence
